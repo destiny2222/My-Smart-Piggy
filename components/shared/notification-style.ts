@@ -5,6 +5,10 @@ import {
   ClipboardCheck,
   Clock,
   Flame,
+  Gift,
+  Info,
+  Lightbulb,
+  Megaphone,
   Trophy,
   UserPlus,
   Users,
@@ -36,6 +40,14 @@ export function notificationIcon(type: string): LucideIcon {
     case 'partner_nudge':
     case 'streak_expiring':
       return Clock
+    case 'announcement':
+      return Megaphone
+    case 'saving_tip':
+      return Lightbulb
+    case 'service_notice':
+      return Info
+    case 'offer':
+      return Gift
     default:
       return Bell
   }

@@ -137,6 +137,7 @@ export interface WeeklyChampions {
 export interface Notification {
   id: number;
   type: string;
+  title?: string | null;
   message: string;
   read_at: string | null;
   created_at: string;

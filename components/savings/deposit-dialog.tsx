@@ -50,6 +50,7 @@ export function DepositDialog({
   const [bankReference, setBankReference] = useState('')
   const [receiptFile, setReceiptFile] = useState<File | null>(null)
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null)
+  const [submittedAmountKobo, setSubmittedAmountKobo] = useState<number | null>(null)
   const { submitting, error, fieldErrors, setFieldErrors, reset, submit } = useSubmit()
   const today = toDateKey()
   // A transfer made before a plan unlocked can still be uploaded afterwards.
@@ -64,6 +65,7 @@ export function DepositDialog({
     setBankReference(previous?.reference ?? '')
     setReceiptFile(null)
     setReceiptPreview(null)
+    setSubmittedAmountKobo(null)
     reset()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, previous])
@@ -126,21 +128,60 @@ export function DepositDialog({
       toast.success('Deposit submitted for review', {
         description: `${formatNaira(amountKobo)} is in the queue. We'll notify you once it is checked.`,
       })
-      onClose()
+      setSubmittedAmountKobo(amountKobo)
       await refresh()
     })
+  }
+
+  function handleResetForAnother() {
+    setSubmittedAmountKobo(null)
+    setAmountInput('1,000')
+    setTransferDate(toDateKey())
+    setBankReference('')
+    setReceiptFile(null)
+    setReceiptPreview(null)
+    reset()
   }
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="max-h-[92svh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Make a deposit</DialogTitle>
+          <DialogTitle>{submittedAmountKobo !== null ? 'Deposit submitted' : 'Make a deposit'}</DialogTitle>
           <DialogDescription>
-            Transfer the money to the Smart Piggy account first, then record it here. A reviewer
-            checks every receipt before it counts.
+            {submittedAmountKobo !== null
+              ? 'Your transfer receipt has been received and queued for verification.'
+              : 'Transfer the money to the Smart Piggy account first, then record it here. A reviewer checks every receipt before it counts.'}
           </DialogDescription>
         </DialogHeader>
+
+        {submittedAmountKobo !== null ? (
+          <div className="flex flex-col gap-4">
+            <FormAlert tone="success">
+              <p className="font-medium text-foreground">
+                {formatNaira(submittedAmountKobo)} deposit submitted for review
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Reference <span className="font-mono">{bankReference.trim()}</span> is in the queue. We&apos;ll notify you as soon as a reviewer approves it.
+              </p>
+            </FormAlert>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10 rounded-xl bg-card px-4 text-sm"
+                onClick={handleResetForAnother}
+              >
+                Make another deposit
+              </Button>
+              <Button type="button" className="h-10 rounded-xl px-5 text-sm" onClick={onClose}>
+                Done
+              </Button>
+            </DialogFooter>
+          </div>
+        ) : (
+          <>
 
         {dashboard ? (
           bankReady ? (
@@ -336,6 +377,8 @@ export function DepositDialog({
             </Button>
           </DialogFooter>
         </form>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   )

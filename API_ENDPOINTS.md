@@ -26,7 +26,7 @@ Usernames are 3 to 20 letters, numbers or underscores. Case and a leading `@` ar
 
 | Method and path | Body or query | Notes |
 | --- | --- | --- |
-| GET `/dashboard` | | Balance, pending amount, active plan, withdrawable plans, streak, this month's level, invitation link, and the bank account to pay into |
+| GET `/dashboard` | | Balance, pending amount, active plan, withdrawable plans, streak, this month's level, invitation link, and the bank account to pay into (`bank_account`, set by an admin; its fields are `null` until then) |
 | GET `/plans` | | `status` is `active`, `unlocked` or `withdrawn` |
 | POST `/plans` | `plan_months`: 3, 6 or 12 | 409 if a plan is active |
 | POST `/deposits` | multipart: `amount_kobo`, `transfer_date`, `bank_reference`, `receipt` (JPG, PNG, WebP or PDF, max 5 MB) | Starts as `pending`. The transfer date must fall inside a plan. After a rejection the same customer can send the same `bank_reference` again with corrected details. |
@@ -53,7 +53,7 @@ Usernames are 3 to 20 letters, numbers or underscores. Case and a leading `@` ar
 
 | Method and path | Body | Notes |
 | --- | --- | --- |
-| GET `/notifications` | `page` | The inbox |
+| GET `/notifications` | `page` | The inbox. `title` is only set on messages from an admin, whose `type` is `announcement`, `saving_tip`, `service_notice` or `offer` |
 | PATCH `/notifications/{id}/read` | | |
 | POST `/notifications/read` | | Marks everything read |
 | GET `/notifications/preferences` | | Includes `vapid_public_key` |
