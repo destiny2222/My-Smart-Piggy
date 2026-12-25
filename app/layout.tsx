@@ -1,40 +1,25 @@
-import type { Metadata } from "next";
-import './styles/globals.css';
-import { Rubik } from 'next/font/google';
-import { AuthProvider } from './context/AuthContext';
+import type { Metadata, Viewport } from 'next';
+import { Instrument_Sans, Geist_Mono } from 'next/font/google';
+import { Providers } from '@/components/providers';
+import './globals.css';
 
-const rubik = Rubik({
-  subsets: ['latin'],
-  weight: ['400', '500', '700'],
-  variable: '--font-rubik',
-});
+const instrument = Instrument_Sans({ subsets: ['latin'], variable: '--font-instrument', display: 'swap' });
+const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono', display: 'swap' });
 
 export const metadata: Metadata = {
-  title: "SmartPiggy",
-  description: "SmartPiggy - Your Personal Finance Companion",
-  icons: {
-    icon: [
-      { url: '/favicon.svg', type: 'image/svg+xml' },
-      { url: '/favicon.ico', sizes: 'any' }
-    ],
-  },
+  title: { default: 'Smart Piggy — Daily savings, shared streaks', template: '%s · Smart Piggy' },
+  description:
+    'Smart Piggy turns small daily deposits into a locked savings plan, with a daily Smart Streak, a partner who keeps you honest, and milestones worth chasing.',
+  icons: { icon: [{ url: '/icon.svg', type: 'image/svg+xml' }] },
 };
 
+export const viewport: Viewport = { colorScheme: 'light', themeColor: '#0e6b4a' };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <head>
-        <link  href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet"  />
-      </head>
-      <body className={`${rubik.variable} font-sans bg-neutral--white-200 text-neutral--black-900`} suppressHydrationWarning>
-        <AuthProvider>
-          {children}
-        </AuthProvider>
+    <html lang="en" className={`${instrument.variable} ${geistMono.variable} bg-background`}>
+      <body className="font-sans">
+        <Providers>{children}</Providers>
       </body>
     </html>
   );
