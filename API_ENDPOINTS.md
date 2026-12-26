@@ -17,7 +17,7 @@
 | POST `/auth/login` | `login` (username or email), `password` | Returns a token and `email_verified` |
 | POST `/auth/email/verify` | `code` | The code lasts 15 minutes. Someone who joined by invitation then gets a partner request from the inviter. |
 | POST `/auth/email/resend` | | |
-| PATCH `/auth/profile` | any of `username`, `planned_amount_kobo`, `consent: true` | Accounts from the first version choose their username and give consent here |
+| PATCH `/auth/profile` | any of `username`, `planned_amount_kobo`, `consent: true` | Accounts from the first version choose their username and give consent here. A username can be chosen once; changing it later returns 422. |
 | POST `/auth/logout` | | |
 
 Usernames are 3 to 20 letters, numbers or underscores. Case and a leading `@` are ignored.
@@ -261,11 +261,11 @@ Authorization: Bearer {your_access_token}
 ```json
 {
   "name": "Updated Name",
-  "email": "newemail@example.com",
   "phone": "0987654321",
   "profile_picture": "(file, optional - jpeg, png, jpg, gif - max 2MB)"
 }
 ```
+The email cannot be changed after sign-up. Leave it out, or send the current one; a different address returns 422. The username is ignored here.
 - **Success Response (200):**
 ```json
 {
@@ -273,7 +273,7 @@ Authorization: Bearer {your_access_token}
   "data": {
     "id": "uuid",
     "name": "Updated Name",
-    "email": "newemail@example.com",
+    "email": "user@example.com",
     "phone": "0987654321",
     "profile_picture": "12345678.jpg",
     "created_at": "2025-01-01T00:00:00.000000Z",

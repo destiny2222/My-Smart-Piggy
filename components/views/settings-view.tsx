@@ -28,6 +28,7 @@ import { useSubmit } from '@/lib/piggy/use-form'
 const AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 const AVATAR_MAX_BYTES = 2 * 1024 * 1024
 const FALLBACK_REMINDERS = ['08:00', '12:00', '18:00', '21:00']
+const READ_ONLY_FIELD = 'cursor-default bg-muted text-muted-foreground'
 
 function ToggleRow({
   id,
@@ -60,9 +61,7 @@ function ToggleRow({
 function ProfileForm({ user }: { user: Account }) {
   const { mutate } = useSWRConfig()
   const [name, setName] = useState(user.name)
-  const [email, setEmail] = useState(user.email)
   const [phone, setPhone] = useState(user.phone ?? '')
-  const [username, setUsername] = useState(user.username ?? '')
   const [goal, setGoal] = useState(user.planned_amount_kobo ? String(user.planned_amount_kobo / 100) : '')
   const [photo, setPhoto] = useState<File | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -77,7 +76,7 @@ function ProfileForm({ user }: { user: Account }) {
       return
     }
     void savings.submit(async () => {
-      await auth.updateProfile({ username, planned_amount_kobo: planned })
+      await auth.updateProfile({ planned_amount_kobo: planned })
       await mutate('account')
       toast.success('Saving profile updated')
     })
@@ -86,7 +85,8 @@ function ProfileForm({ user }: { user: Account }) {
   function saveDetails(event: React.FormEvent) {
     event.preventDefault()
     void details.submit(async () => {
-      await account.updateDetails({ name, email, phone, photo: photo ?? undefined })
+      // The backend requires the email with every update, so send the current one unchanged.
+      await account.updateDetails({ name, email: user.email, phone, photo: photo ?? undefined })
       setPhoto(null)
       await mutate('account')
       toast.success('Details updated')
@@ -113,7 +113,7 @@ function ProfileForm({ user }: { user: Account }) {
               <span>{savings.error}</span>
             </FormAlert>
           ) : null}
-          <TextField id="profile-username" label="Username" value={username} onChange={(e) => setUsername(e.target.value.toLowerCase())} error={savings.fieldErrors.username} hint="Partners and the weekly champion list show this." />
+          <TextField id="profile-username" label="Username" value={user.username ?? ''} readOnly className={READ_ONLY_FIELD} hint="Partners and the weekly champion list show this. It can't be changed." />
           <TextField id="profile-goal" label="Daily saving goal (₦)" inputMode="numeric" value={goal} onChange={(e) => setGoal(e.target.value)} error={savings.fieldErrors.planned_amount_kobo} />
           <Button type="submit" className="h-10 self-end rounded-xl px-5 text-sm" disabled={savings.submitting}>
             {savings.submitting ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Save aria-hidden="true" />}
@@ -138,7 +138,7 @@ function ProfileForm({ user }: { user: Account }) {
             </FormAlert>
           ) : null}
           <TextField id="profile-name" label="Full name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} error={details.fieldErrors.name} />
-          <TextField id="profile-email" label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={details.fieldErrors.email} />
+          <TextField id="profile-email" label="Email" type="email" value={user.email} readOnly className={READ_ONLY_FIELD} error={details.fieldErrors.email} hint="Your email can't be changed." />
           <TextField id="profile-phone" label="Phone number" type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} error={details.fieldErrors.phone} hint="Required to save these details." />
           <Button type="submit" className="h-10 self-end rounded-xl px-5 text-sm" disabled={details.submitting}>
             {details.submitting ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Save aria-hidden="true" />}

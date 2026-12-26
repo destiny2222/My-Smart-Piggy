@@ -9,16 +9,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <SWRConfig value={{ shouldRetryOnError: false, keepPreviousData: true }}>
       <TooltipProvider delay={200}>
         {children}
-        <Toaster
-          theme="light"
-          position="bottom-right"
-          toastOptions={{
-            classNames: {
-              toast: 'rounded-xl border border-border bg-card text-card-foreground shadow-lg',
-              description: 'text-muted-foreground',
-            },
-          }}
-        />
+        <Toaster theme="light" position="top-left" richColors closeButton />
       </TooltipProvider>
     </SWRConfig>
   );
