@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label'
 import { MIN_DEPOSIT_KOBO } from '@/lib/constants'
 import { parseNairaToKobo } from '@/lib/format'
 import { auth } from '@/lib/piggy/api'
-import { getToken, setToken } from '@/lib/piggy/client'
+import { hasSession, setToken } from '@/lib/piggy/client'
 import { useSubmit } from '@/lib/piggy/use-form'
 import { cn } from '@/lib/utils'
 
@@ -36,7 +36,7 @@ export function SignUpForm() {
   const currentStep = hasStep1Error ? 1 : step
 
   useEffect(() => {
-    if (getToken()) router.replace('/dashboard')
+    if (hasSession()) router.replace('/dashboard')
   }, [router])
 
   function validateStep1(): boolean {

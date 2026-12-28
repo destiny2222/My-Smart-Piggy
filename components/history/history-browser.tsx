@@ -116,7 +116,7 @@ export function HistoryBrowser({ onResend }: { onResend?: (deposit: Deposit) => 
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
           <div>
             <h2 id="history-heading" className="text-base font-semibold tracking-tight">
-              All transactions
+              Your deposits
             </h2>
             <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
               Deposits count from the day you made the transfer, newest first.

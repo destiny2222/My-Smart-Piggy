@@ -1,5 +1,6 @@
 'use client'
 
+import { useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { motion, MotionConfig } from 'framer-motion'
 import {
@@ -21,6 +22,7 @@ import { Logo } from '@/components/brand/logo'
 import { buttonVariants } from '@/components/ui/button'
 import { addDays, addMonths, diffDays, formatDateLong, toDateKey } from '@/lib/dates'
 import { formatNaira } from '@/lib/format'
+import { hasSession } from '@/lib/piggy/client'
 import { cn } from '@/lib/utils'
 
 const EASE = [0.22, 1, 0.36, 1] as const
@@ -234,7 +236,20 @@ function HeroMock() {
   )
 }
 
+// Rechecks when another tab signs in or out, and when the visitor returns to this one.
+function watchSession(onChange: () => void) {
+  window.addEventListener('storage', onChange)
+  document.addEventListener('visibilitychange', onChange)
+  return () => {
+    window.removeEventListener('storage', onChange)
+    document.removeEventListener('visibilitychange', onChange)
+  }
+}
+
 export function LandingPage() {
+  // The server cannot see the token, so the page starts signed out.
+  const signedIn = useSyncExternalStore(watchSession, hasSession, () => false)
+
   return (
     <MotionConfig reducedMotion="user">
     <div className="min-h-svh overflow-x-clip bg-background">
@@ -256,18 +271,26 @@ export function LandingPage() {
             </a>
           </nav>
           <div className="flex items-center gap-2">
-            <Link
-              href="/sign-in"
-              className={cn(
-                buttonVariants({ variant: 'ghost', size: 'lg' }),
-                'hidden h-10 rounded-xl px-4 text-sm sm:inline-flex',
-              )}
-            >
-              Sign in
-            </Link>
-            <Link href="/sign-up" className={cn(PRIMARY_BUTTON, 'h-10 px-4')}>
-              Start saving
-            </Link>
+            {signedIn ? (
+              <Link href="/dashboard" className={cn(PRIMARY_BUTTON, 'h-10 px-4')}>
+                Dashboard
+              </Link>
+            ) : (
+              <>
+                <Link
+                  href="/sign-in"
+                  className={cn(
+                    buttonVariants({ variant: 'ghost', size: 'lg' }),
+                    'hidden h-10 rounded-xl px-4 text-sm sm:inline-flex',
+                  )}
+                >
+                  Sign in
+                </Link>
+                <Link href="/sign-up" className={cn(PRIMARY_BUTTON, 'h-10 px-4')}>
+                  Start saving
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </header>
@@ -294,13 +317,18 @@ export function LandingPage() {
                 chasing.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-                <Link href="/sign-up" className={cn(PRIMARY_BUTTON, 'h-12 px-6 text-[15px]')}>
-                  Start saving from ₦500
+                <Link
+                  href={signedIn ? '/dashboard' : '/sign-up'}
+                  className={cn(PRIMARY_BUTTON, 'h-12 px-6 text-[15px]')}
+                >
+                  {signedIn ? 'Go to your dashboard' : 'Start saving from ₦500'}
                   <ArrowRight aria-hidden="true" />
                 </Link>
-                <Link href="/sign-in" className={cn(OUTLINE_BUTTON, 'h-12 px-6 text-[15px]')}>
-                  Sign in
-                </Link>
+                {signedIn ? null : (
+                  <Link href="/sign-in" className={cn(OUTLINE_BUTTON, 'h-12 px-6 text-[15px]')}>
+                    Sign in
+                  </Link>
+                )}
               </div>
               <ul className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
                 <li className="flex items-center gap-2">
@@ -633,13 +661,13 @@ export function LandingPage() {
                     </div>
                   </dl>
                   <Link
-                    href="/sign-up"
+                    href={signedIn ? '/dashboard' : '/sign-up'}
                     className={cn(
                       plan.featured ? PRIMARY_BUTTON : OUTLINE_BUTTON,
                       'mt-8 h-11 w-full',
                     )}
                   >
-                    Start with {plan.months} months
+                    {signedIn ? 'Go to dashboard' : `Start with ${plan.months} months`}
                   </Link>
                 </motion.article>
               ))}
@@ -666,18 +694,19 @@ export function LandingPage() {
                   Your first ₦500 is the hardest. After that, it&apos;s just a streak.
                 </h2>
                 <p className="mt-3 text-[15px] leading-relaxed text-primary-foreground/75">
-                  Create an account in under a minute, pick your plan, and make today&apos;s
-                  deposit count.
+                  {signedIn
+                    ? 'Pick up where you left off and make today’s deposit count.'
+                    : 'Create an account in under a minute, pick your plan, and make today’s deposit count.'}
                 </p>
               </div>
               <Link
-                href="/sign-up"
+                href={signedIn ? '/dashboard' : '/sign-up'}
                 className={cn(
                   PRIMARY_BUTTON,
                   'h-12 w-full shrink-0 bg-primary-foreground px-6 text-[15px] text-primary hover:bg-primary-foreground/90 sm:w-auto',
                 )}
               >
-                Create your account
+                {signedIn ? 'Go to your dashboard' : 'Create your account'}
                 <ArrowRight aria-hidden="true" />
               </Link>
             </div>
@@ -703,12 +732,20 @@ export function LandingPage() {
             <a href="#plans" className="transition-colors hover:text-foreground">
               Plans
             </a>
-            <Link href="/sign-in" className="transition-colors hover:text-foreground">
-              Sign in
-            </Link>
-            <Link href="/sign-up" className="transition-colors hover:text-foreground">
-              Create account
-            </Link>
+            {signedIn ? (
+              <Link href="/dashboard" className="transition-colors hover:text-foreground">
+                Dashboard
+              </Link>
+            ) : (
+              <>
+                <Link href="/sign-in" className="transition-colors hover:text-foreground">
+                  Sign in
+                </Link>
+                <Link href="/sign-up" className="transition-colors hover:text-foreground">
+                  Create account
+                </Link>
+              </>
+            )}
           </nav>
         </div>
         <div className="mx-auto w-full max-w-6xl px-5 pb-8 sm:px-8">

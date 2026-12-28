@@ -1,8 +1,43 @@
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
+// Set NEXT_PUBLIC_API_URL wherever the app is built; there is no fallback.
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL!;
+
+// The backend ends a login after this long without a request.
+const IDLE_LIMIT_MS = 60 * 60 * 1000;
+// Kept beside the token, so a request from any tab counts for all of them.
+const LAST_REQUEST = 'last_request_at';
+const markRequest = (at = Date.now()) => localStorage.setItem(LAST_REQUEST, String(at));
 
 export const getToken = () => localStorage.getItem('token');
-export const setToken = (token: string) => localStorage.setItem('token', token);
-export const clearToken = () => localStorage.removeItem('token');
+export const setToken = (token: string) => {
+  localStorage.setItem('token', token);
+  markRequest();
+};
+export const clearToken = () => {
+  localStorage.removeItem('token');
+  localStorage.removeItem(LAST_REQUEST);
+};
+
+/** Drops the token and shows the sign-in page, with a note that the login ended. */
+function endSession() {
+  clearToken();
+  window.location.assign('/sign-in?expired=1');
+}
+
+const isIdle = () => {
+  const last = Number(localStorage.getItem(LAST_REQUEST));
+  return Boolean(last) && Date.now() - last >= IDLE_LIMIT_MS;
+};
+
+/** Signs out a screen left open after the backend has already ended its login. */
+export function endSessionIfIdle() {
+  if (getToken() && isIdle()) endSession();
+}
+
+/** For public pages: whether someone is still signed in. Drops an ended login without redirecting. */
+export function hasSession() {
+  if (isIdle()) clearToken();
+  return Boolean(getToken());
+}
 
 export type AccountStep = 'email_unverified' | 'username_required' | 'consent_required';
 
@@ -47,6 +82,7 @@ export async function request<T>(path: string, { method = 'GET', body, query }: 
   const isForm = body instanceof FormData;
   if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
 
+  const sentAt = Date.now();
   let response: Response;
   try {
     response = await fetch(url, {
@@ -58,14 +94,15 @@ export async function request<T>(path: string, { method = 'GET', body, query }: 
     throw new ApiError('We could not reach Smart Piggy. Check your connection and try again.', 0);
   }
 
+  // Any answer but 401 means the backend has started the hour again. The token check skips
+  // a request that finishes after signing out.
+  if (token && response.status !== 401 && getToken() === token) markRequest(sentAt);
+
   const payload = await response.json().catch(() => null);
 
   if (!response.ok) {
-    // The session ended (expired, signed out elsewhere, or the password was reset).
-    if (response.status === 401 && token) {
-      clearToken();
-      window.location.assign('/sign-in');
-    }
+    // The session ended (an hour without a request, signed out elsewhere, or the password was reset).
+    if (response.status === 401 && token) endSession();
     const message =
       response.status === 429
         ? 'Too many attempts. Please wait a moment and try again.'

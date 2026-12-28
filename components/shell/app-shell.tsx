@@ -35,7 +35,7 @@ import {
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { formatDateLong, toDateKey } from '@/lib/dates'
 import { auth } from '@/lib/piggy/api'
-import { ApiError, clearToken, getToken } from '@/lib/piggy/client'
+import { ApiError, clearToken, endSessionIfIdle, getToken } from '@/lib/piggy/client'
 import { useAccount, useDashboard } from '@/lib/piggy/hooks'
 import type { Account } from '@/lib/piggy/types'
 import { photoUrl } from '@/lib/piggy/photo'
@@ -225,6 +225,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     else if (user && !user.email_verified_at) router.replace('/verify-email')
     else if (user && !ready) router.replace('/welcome')
   }, [user, ready, router])
+
+  useEffect(() => {
+    endSessionIfIdle()
+    // Timers slow down or stop in a hidden tab or a sleeping computer, so check on return too.
+    const timer = setInterval(endSessionIfIdle, 15_000)
+    document.addEventListener('visibilitychange', endSessionIfIdle)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', endSessionIfIdle)
+    }
+  }, [])
 
   if (!user || !ready) {
     return (

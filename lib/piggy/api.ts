@@ -12,6 +12,7 @@ import type {
   PartnerRequests,
   Plan,
   PlanMonths,
+  RecordedPayment,
   Session,
   Streak,
   WeeklyChampions,
@@ -44,10 +45,13 @@ export const auth = {
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
 };
 
-// The 2.0 API has no "current user", password or name/email endpoints, so these use the
-// first version endpoints, which are still supported.
+// The 2.0 API has no "current user", password, name/email or recorded payment endpoints, so
+// these use the first version endpoints, which are still supported.
 export const account = {
   me: () => request<Account>('/user'),
+
+  /** Money an admin recorded by hand, oldest first. */
+  paymentHistory: () => requestData<RecordedPayment[]>('/user/payment-history'),
 
   /** The backend requires name, email and phone together. */
   updateDetails: (input: { name: string; email: string; phone: string; photo?: File }) => {

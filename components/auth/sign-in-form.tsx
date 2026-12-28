@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowRight, LoaderCircle } from 'lucide-react'
@@ -9,17 +9,26 @@ import { TextField } from '@/components/shared/form-field'
 import { PasswordField } from '@/components/shared/password-field'
 import { Button } from '@/components/ui/button'
 import { auth } from '@/lib/piggy/api'
-import { getToken, setToken } from '@/lib/piggy/client'
+import { hasSession, setToken } from '@/lib/piggy/client'
 import { useSubmit } from '@/lib/piggy/use-form'
 
+// The address does not change while the form is open, so there is nothing to subscribe to.
+const subscribe = () => () => {}
+
 export function SignInForm() {
+  // Set by the API client when a login has ended.
+  const expired = useSyncExternalStore(
+    subscribe,
+    () => new URLSearchParams(window.location.search).has('expired'),
+    () => false,
+  )
   const router = useRouter()
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const { submitting, error, fieldErrors, submit } = useSubmit()
 
   useEffect(() => {
-    if (getToken()) router.replace('/dashboard')
+    if (hasSession()) router.replace('/dashboard')
   }, [router])
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -45,6 +54,10 @@ export function SignInForm() {
           {error ? (
             <FormAlert>
               <span>{error}</span>
+            </FormAlert>
+          ) : expired ? (
+            <FormAlert tone="info">
+              <span>You’ve been signed out. Please sign in again to continue.</span>
             </FormAlert>
           ) : null}
 

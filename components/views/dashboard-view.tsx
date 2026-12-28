@@ -13,6 +13,7 @@ import {
   Users,
 } from 'lucide-react'
 import useSWR from 'swr'
+import { BalanceCards } from '@/components/dashboard/balance-cards'
 import { RecentTransactions } from '@/components/dashboard/recent-transactions'
 import { PageHeader } from '@/components/shared/page-header'
 import { PlanCard } from '@/components/shared/plan-card'
@@ -21,7 +22,7 @@ import { LevelProgress } from '@/components/shared/level-progress'
 import { WeekStrip } from '@/components/shared/week-strip'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatNaira, pluralize } from '@/lib/format'
+import { pluralize } from '@/lib/format'
 import { MILESTONES } from '@/lib/constants'
 import { formatDateLong, greetingForNow, toDateKey } from '@/lib/dates'
 import { savings } from '@/lib/piggy/api'
@@ -35,6 +36,12 @@ function DashboardSkeleton() {
         <Skeleton className="h-4 w-28" />
         <Skeleton className="h-8 w-64 max-w-full" />
         <Skeleton className="h-4 w-96 max-w-full" />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-[1.4fr_1fr_1fr_1fr]">
+        <Skeleton className="h-[140px] rounded-2xl sm:col-span-3 xl:col-span-1" />
+        <Skeleton className="h-[160px] rounded-2xl" />
+        <Skeleton className="h-[160px] rounded-2xl" />
+        <Skeleton className="h-[160px] rounded-2xl" />
       </div>
       <div className="grid gap-4 lg:grid-cols-12">
         <Skeleton className="h-[340px] rounded-3xl lg:col-span-7" />
@@ -142,32 +149,7 @@ export function DashboardView() {
         }
       />
 
-      {data.pending_kobo > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-warning/25 bg-warning/10 px-4 py-3 text-sm">
-          <p className="flex items-start gap-2">
-            <Clock className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-            <span>
-              <span className="font-semibold tabular-nums">{formatNaira(data.pending_kobo)}</span> is awaiting review.
-            </span>
-          </p>
-          <Link href="/history" className="rounded-md text-xs font-semibold text-brand outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
-            See details
-          </Link>
-        </div>
-      ) : null}
-
-      {data.withdrawable_plans.length > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-success/25 bg-success/10 px-4 py-3 text-sm">
-          <p>You have unlocked savings ready to withdraw.</p>
-          <Link href="/savings" className="text-xs font-semibold text-brand hover:underline">
-            Withdraw
-          </Link>
-        </div>
-      ) : null}
-
-      <p className="-mb-2 text-sm text-muted-foreground">
-        Total balance <span className="font-semibold text-foreground tabular-nums">{formatNaira(data.balance_kobo)}</span>
-      </p>
+      <BalanceCards dashboard={data} />
 
       <div className="grid gap-4 lg:grid-cols-12">
         <div className="lg:col-span-7">

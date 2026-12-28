@@ -14,6 +14,7 @@ export const useDashboard = () => useSWR('dashboard', savings.dashboard);
 export const usePlans = () => useSWR('plans', savings.plans);
 export const useWithdrawals = () => useSWR('withdrawals', savings.withdrawals);
 export const usePartners = () => useSWR('partners', partners.list);
+export const useRecordedPayments = () => useSWR('recorded-payments', account.paymentHistory);
 export const useInbox = () => useSWR<Page<Notification>>(['notifications', 1], () => notifications.list(1));
 export const useStreak = (month?: string) => useSWR(['streak', month ?? 'now'], () => streaks.mine(month));
 
