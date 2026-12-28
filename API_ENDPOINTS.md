@@ -3,6 +3,7 @@
 **Base URL:** `http://localhost:8000/api`
 
 - Send `Authorization: Bearer {token}` on everything except register and login.
+- A login ends after 1 hour without a request, on the first-version endpoints too. Every request starts the hour again. After that the answer is `401`: delete the stored token and send the user to sign in.
 - Amounts are whole kobo: `50000` is ₦500. Days are `YYYY-MM-DD` in Africa/Lagos.
 - Results are in `data`. Errors have a `message`; validation errors (422) also have `errors`.
 - `409` means a business rule said no, for example "You already have an active savings plan". The message can be shown to the user.
@@ -26,13 +27,24 @@ Usernames are 3 to 20 letters, numbers or underscores. Case and a leading `@` ar
 
 | Method and path | Body or query | Notes |
 | --- | --- | --- |
-| GET `/dashboard` | | Balance, pending amount, active plan, withdrawable plans, streak, this month's level, invitation link, and the bank account to pay into (`bank_account`, set by an admin; its fields are `null` until then) |
+| GET `/dashboard` | | Balance (see [Balance](#balance)), pending amount, active plan, withdrawable plans, streak, this month's level, invitation link, and the bank account to pay into (`bank_account`, set by an admin; its fields are `null` until then) |
 | GET `/plans` | | `status` is `active`, `unlocked` or `withdrawn` |
 | POST `/plans` | `plan_months`: 3, 6 or 12 | 409 if a plan is active |
 | POST `/deposits` | multipart: `amount_kobo`, `transfer_date`, `bank_reference`, `receipt` (JPG, PNG, WebP or PDF, max 5 MB) | Starts as `pending`. The transfer date must fall inside a plan. After a rejection the same customer can send the same `bank_reference` again with corrected details. |
 | GET `/savings/history` | `page` | |
 | GET `/withdrawals` | | |
 | POST `/withdrawals` | `plan_id`, `bank_name`, `account_number` (10 digits), `account_name`, `password` | Always the plan's full amount, on or after its unlock date. Ask for the customer's password again each time. |
+
+### Balance
+
+`/dashboard` returns two amounts in kobo:
+
+| Field | Meaning |
+| --- | --- |
+| `balance_kobo` | Everything held for the customer: approved deposits less paid withdrawals, plus `recorded_payments_kobo` |
+| `recorded_payments_kobo` | Money an admin added by hand (including everything paid before 2.0) less what the admin paid back |
+
+Money in `recorded_payments_kobo` belongs to no savings plan. It does not count towards plans, streaks, levels or reports, and cannot be requested through `/withdrawals`; an admin pays it back and records a payout. `/savings/history` does not list it: use [payment history](#5-get-payment-history).
 
 ## Streaks, partners and reports
 
@@ -79,11 +91,21 @@ These use the admin website's session, not an API token, and are outside `/api`.
 | GET `/admin/deposits?status=pending` | |
 | PATCH `/admin/deposits/{id}` | `status`: `approved`, or `rejected` with `rejection_reason` |
 
+These change balances by hand. They are form posts from the admin website: they need a CSRF token and answer with a redirect, not JSON.
+
+| Method and path | Body | Notes |
+| --- | --- | --- |
+| POST `/admin/transactions` | `user_id`, `amount` (naira, up to 2 decimals), `paid_date` (not in the future), optional `description`, `form_token` (UUID) | Adds money to the balance. Sending the same `form_token` again adds nothing. |
+| POST `/admin/transactions/payouts` | Same fields | Records money already sent back. Cannot be more than the customer's `recorded_payments_kobo`. |
+| PATCH `/admin/transactions/{id}/cancel` | | Reverses a payment or payout. It stays on record as `cancelled`. A payment that has since been paid out cannot be cancelled until the payout is. |
+
 ---
 
 # First version endpoints
 
-Still available for existing clients. They only know the old payment records: savings made in 2.0 do not appear in `payment-history` or `analytics`.
+Still available for existing clients. `payment-history` and `analytics` cover only the money an admin records by hand (including everything paid before 2.0): deposits and withdrawals made through 2.0 do not appear in them.
+
+Unlike the 2.0 endpoints, amounts here are in **naira**, sent as strings such as `"1000.00"`.
 
 **Base URL:** `http://localhost:8000/api`
 
@@ -210,22 +232,26 @@ Authorization: Bearer {your_access_token}
 - **Method:** `GET`
 - **Endpoint:** `/api/user/payment-history`
 - **Headers:** `Authorization: Bearer {token}`
-- **Success Response (200):**
+- **Success Response (200):** oldest entry first
 ```json
 {
   "status": "success",
   "data": [
     {
       "id": 1,
-      "user_id": "uuid",
-      "amount_paid": 1000.00,
+      "amount_paid": "1000.00",
+      "paid_date": "2026-01-05T00:00:00.000000Z",
+      "description": null,
+      "type": "Deposit",
       "status": "paid",
-      "payment_date": "2025-01-01",
-      "created_at": "2025-01-01T00:00:00.000000Z"
+      "created_at": "2026-01-05T17:20:26.000000Z",
+      "updated_at": "2026-01-05T17:20:26.000000Z"
     }
   ]
 }
 ```
+- `type` is `Deposit` (money received) or `Payout` (money paid back to the customer). `amount_paid` is positive for both, so **check `type`** before showing or adding up entries.
+- Cancelled entries are left out.
 - **Error Response (500):**
 ```json
 {
@@ -245,10 +271,12 @@ Authorization: Bearer {your_access_token}
 {
   "status": "success",
   "data": {
-    "total_amount_paid": 5000.00
+    "total_payments": 5,
+    "total_amount_paid": "5000.00"
   }
 }
 ```
+Both figures count money received only. Payouts are not subtracted and cancelled entries are left out.
 
 ---
 
