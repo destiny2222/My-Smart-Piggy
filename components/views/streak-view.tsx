@@ -29,34 +29,53 @@ import {
 } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { MILESTONES } from '@/lib/constants'
-import { formatDateLong, formatMonthLabel, monthBounds, shiftMonth, toDateKey, weekdayIndexMon } from '@/lib/dates'
+import {
+  formatDateLong,
+  formatDateShort,
+  formatMonthLabel,
+  monthBounds,
+  shiftMonth,
+  toDateKey,
+  weekdayIndexMon,
+} from '@/lib/dates'
 import { pluralize } from '@/lib/format'
 import { streaks } from '@/lib/piggy/api'
-import { useAccount, useRefresh, useStreak, useWeekSaved } from '@/lib/piggy/hooks'
+import { useAccount, usePlans, useRefresh, useSavedDates, useStreak, useWeekSaved } from '@/lib/piggy/hooks'
+import { PLAN_MONTH_DAYS, planMonths } from '@/lib/piggy/plan-months'
 import { useSubmit } from '@/lib/piggy/use-form'
 import { cn } from '@/lib/utils'
 
-type CalendarDayState = 'saved' | 'missed' | 'today' | 'future' | 'outside'
+type CalendarDayState = 'saved' | 'missed' | 'today' | 'future' | 'outside' | 'ended'
 
-/** Monday-first weeks. Days before the account existed count as neither saved nor missed. */
-function calendarCells(month: string, saved: string[], since: string) {
-  const { start, end } = monthBounds(month)
+interface CalendarCell {
+  date: string
+  day: number
+  state: CalendarDayState
+}
+
+function dayState(date: string, saved: string[], since: string, end?: string): CalendarDayState {
   const today = toDateKey()
-  const blanks = Array.from({ length: weekdayIndexMon(start) }, () => null)
-  const days = Array.from({ length: Number(end.slice(8)) }, (_, index) => {
-    const date = `${month}-${String(index + 1).padStart(2, '0')}`
-    const state: CalendarDayState = saved.includes(date)
-      ? 'saved'
-      : date > today
-        ? 'future'
-        : date === today
-          ? 'today'
-          : date < since
-            ? 'outside'
-            : 'missed'
-    return { date, day: index + 1, state }
-  })
-  return [...blanks, ...days]
+  if (saved.includes(date)) return 'saved'
+  if (end && date > end) return 'ended'
+  if (date > today) return 'future'
+  if (date === today) return 'today'
+  return date < since ? 'outside' : 'missed'
+}
+
+/** Pads the start so each date sits under its weekday, Monday first. */
+function withBlanks(cells: CalendarCell[]) {
+  return [...Array.from({ length: weekdayIndexMon(cells[0].date) }, () => null), ...cells]
+}
+
+/** A calendar month, for customers with no plan yet. Days before they joined aren't missed. */
+function monthCells(month: string, saved: string[], since: string) {
+  const length = Number(monthBounds(month).end.slice(8))
+  return withBlanks(
+    Array.from({ length }, (_, index) => {
+      const date = `${month}-${String(index + 1).padStart(2, '0')}`
+      return { date, day: index + 1, state: dayState(date, saved, since) }
+    }),
+  )
 }
 
 const WEEKDAY_HEADERS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -67,6 +86,7 @@ const DAY_STYLES: Record<CalendarDayState, string> = {
   today: 'border-2 border-dashed border-primary/50 bg-card font-semibold text-primary',
   future: 'border border-dashed border-border text-muted-foreground/55',
   outside: 'text-muted-foreground/35',
+  ended: 'text-muted-foreground/35',
 }
 
 const DAY_LABELS: Record<CalendarDayState, string> = {
@@ -75,6 +95,7 @@ const DAY_LABELS: Record<CalendarDayState, string> = {
   today: 'today, not saved yet',
   future: 'upcoming',
   outside: 'before you joined',
+  ended: 'after your plan ends',
 }
 
 function StreakSkeleton() {
@@ -99,6 +120,23 @@ export function StreakView() {
   const { data: streak, error, mutate } = useStreak()
   const { data: shown } = useStreak(month)
   const { data: user } = useAccount()
+  const { data: plans, error: plansError, mutate: retryPlans } = usePlans()
+  // Null follows the month that contains today.
+  const [picked, setPicked] = useState<number | null>(null)
+
+  const today = toDateKey()
+  const periods = planMonths(plans ?? [])
+  const startedCount = periods.filter((item) => item.dates[0] <= today).length
+  const index = Math.min(picked ?? Math.max(0, startedCount - 1), periods.length - 1)
+  const period = periods[index]
+  const {
+    data: periodSaved,
+    error: periodError,
+    isLoading: periodLoading,
+    mutate: retryPeriod,
+  } = useSavedDates([
+    ...new Set(period?.dates.filter((date) => date <= today).map((date) => date.slice(0, 7))),
+  ])
   const week = useWeekSaved()
 
   function handleReset() {
@@ -110,7 +148,7 @@ export function StreakView() {
     })
   }
 
-  if (!streak || !shown || !user || !week.ready) {
+  if (!streak || !shown || !user || !plans || !week.ready) {
     return (
       <div className="flex flex-col gap-6">
         <PageHeader
@@ -118,11 +156,18 @@ export function StreakView() {
           title="Smart Streak"
           description="One approved deposit of ₦500 or more keeps a day lit. Miss a day and the flame goes out."
         />
-        {error ? (
+        {error || plansError ? (
           <div className="card-surface flex flex-col items-start gap-3 p-6">
             <h2 className="text-base font-semibold">We couldn&apos;t load your streak</h2>
-            <p className="text-sm text-muted-foreground">{error.message}</p>
-            <Button variant="outline" className="rounded-xl" onClick={() => void mutate()}>
+            <p className="text-sm text-muted-foreground">{(error ?? plansError)?.message}</p>
+            <Button
+              variant="outline"
+              className="rounded-xl"
+              onClick={() => {
+                void mutate()
+                void retryPlans()
+              }}
+            >
               Try again
             </Button>
           </div>
@@ -137,7 +182,22 @@ export function StreakView() {
   const current = streak.current_count
   const calendarMonth = shown.calendar.month
   const since = toDateKey(user.created_at)
-  const cells = calendarCells(calendarMonth, shown.calendar.saved_dates, since)
+  const cells: (CalendarCell | null)[] = period
+    ? withBlanks(
+        period.dates.map((date, day) => ({
+          date,
+          day: day + 1,
+          state: dayState(date, periodSaved ?? [], since, period.plan.unlock_date),
+        })),
+      )
+    : monthCells(calendarMonth, shown.calendar.saved_dates, since)
+  const title = period
+    ? `Month ${period.number} of ${period.plan.plan_months}`
+    : formatMonthLabel(calendarMonth)
+  const canGoBack = period ? index > 0 : calendarMonth > since.slice(0, 7)
+  const canGoForward = period ? index < startedCount - 1 : calendarMonth < thisMonth
+  const move = (step: number) =>
+    period ? setPicked(index + step) : setMonth(shiftMonth(calendarMonth, step))
   const savedThisWeek = week.days.filter((day) => day.saved).length
   const reachedCount = MILESTONES.filter((days) => streak.longest_count >= days).length
   const historyExists = streak.longest_count > 0 || streak.calendar.saved_dates.length > 0
@@ -310,6 +370,9 @@ export function StreakView() {
             <h2 className="text-base font-semibold tracking-tight">Saving calendar</h2>
             <p className="mt-0.5 max-w-md text-xs leading-relaxed text-muted-foreground">
               Every day with an approved deposit of ₦500 or more is filled in flame.
+              {period
+                ? ` Each plan month is ${PLAN_MONTH_DAYS} days, counted from the day your plan started.`
+                : ''}
             </p>
           </div>
           <div className="flex items-center gap-1.5">
@@ -318,21 +381,26 @@ export function StreakView() {
               size="icon"
               className="size-9 rounded-xl bg-card"
               aria-label="Previous month"
-              onClick={() => setMonth(shiftMonth(calendarMonth, -1))}
-              disabled={calendarMonth <= since.slice(0, 7)}
+              onClick={() => move(-1)}
+              disabled={!canGoBack}
             >
               <ChevronLeft aria-hidden="true" />
             </Button>
             <span className="min-w-36 text-center text-sm font-semibold tabular-nums">
-              {formatMonthLabel(calendarMonth)}
+              {title}
+              {period ? (
+                <span className="block text-xs font-normal text-muted-foreground">
+                  {formatDateShort(period.dates[0])} – {formatDateLong(period.dates[PLAN_MONTH_DAYS - 1])}
+                </span>
+              ) : null}
             </span>
             <Button
               variant="outline"
               size="icon"
               className="size-9 rounded-xl bg-card"
               aria-label="Next month"
-              onClick={() => setMonth(shiftMonth(calendarMonth, 1))}
-              disabled={calendarMonth >= thisMonth}
+              onClick={() => move(1)}
+              disabled={!canGoForward}
             >
               <ChevronRight aria-hidden="true" />
             </Button>
@@ -364,7 +432,19 @@ export function StreakView() {
           </li>
         </ul>
 
-        <div className="mt-5 grid grid-cols-7 gap-1.5 sm:gap-2">
+        {period && periodError ? (
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <p className="text-sm text-muted-foreground">{periodError.message}</p>
+            <Button variant="outline" className="rounded-xl" onClick={() => void retryPeriod()}>
+              Try again
+            </Button>
+          </div>
+        ) : null}
+
+        <div
+          className={cn('mt-5 grid grid-cols-7 gap-1.5 sm:gap-2', period && periodLoading && 'animate-pulse')}
+          aria-busy={period ? periodLoading : false}
+        >
           {WEEKDAY_HEADERS.map((label) => (
             <div
               key={label}
@@ -378,10 +458,15 @@ export function StreakView() {
               <div
                 key={cell.date}
                 role="img"
-                aria-label={`${formatDateLong(cell.date)}: ${DAY_LABELS[cell.state]}`}
-                className={cn('flex aspect-square items-center justify-center rounded-xl text-sm tabular-nums', DAY_STYLES[cell.state])}
+                aria-label={`${period ? `Day ${cell.day}, ` : ''}${formatDateLong(cell.date)}: ${DAY_LABELS[cell.state]}`}
+                className={cn('flex aspect-square flex-col items-center justify-center rounded-xl text-sm tabular-nums', DAY_STYLES[cell.state])}
               >
                 {cell.day}
+                {period ? (
+                  <span className="text-[9px] leading-tight font-normal whitespace-nowrap opacity-75 sm:text-[11px]">
+                    {formatDateShort(cell.date)}
+                  </span>
+                ) : null}
               </div>
             ) : (
               <div key={`blank-${index}`} className="aspect-square" aria-hidden="true" />

@@ -29,6 +29,13 @@ export function useDeposits() {
   });
 }
 
+/** Saved days across several calendar months, for views that don't follow them. */
+export const useSavedDates = (months: string[]) =>
+  useSWR(months.length ? ['saved-dates', ...months] : null, async () => {
+    const results = await Promise.all(months.map((month) => streaks.mine(month)));
+    return results.flatMap((streak) => streak.calendar.saved_dates);
+  });
+
 /** Saved days of the week containing `day`, which can straddle two months. */
 export function useWeekSaved(day = toDateKey()) {
   const days = weekDays(day);
