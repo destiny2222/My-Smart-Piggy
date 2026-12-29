@@ -7,6 +7,8 @@ export type Tone = 'success' | 'info' | 'warning' | 'danger';
 const KINDS: Record<string, { title: string; tone: Tone; href: string }> = {
   deposit_approved: { title: 'Deposit approved', tone: 'success', href: '/history' },
   deposit_rejected: { title: 'Deposit not approved', tone: 'danger', href: '/history' },
+  balance_deducted: { title: 'Balance deducted', tone: 'warning', href: '/history' },
+  deduction_cancelled: { title: 'Deduction reversed', tone: 'success', href: '/history' },
   withdrawal_paid: { title: 'Withdrawal paid', tone: 'success', href: '/savings' },
   withdrawal_rejected: { title: 'Withdrawal not paid', tone: 'danger', href: '/savings' },
   connection_request: { title: 'Partner request', tone: 'info', href: '/connect' },

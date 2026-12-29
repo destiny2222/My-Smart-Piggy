@@ -74,7 +74,7 @@ export interface Dashboard {
   username: string;
   /** Everything held for the customer, including `recorded_payments_kobo`. */
   balance_kobo: number;
-  /** Added by an admin, less what was paid back. In no plan, so it cannot be withdrawn here. */
+  /** Added by an admin, less what was paid back or deducted. In no plan, so it cannot be withdrawn here. */
   recorded_payments_kobo: number;
   pending_kobo: number;
   active_plan: Plan | null;
@@ -95,11 +95,11 @@ export interface Dashboard {
 /** From the first version endpoint, so the amount is in naira, not kobo. */
 export interface RecordedPayment {
   id: number;
-  /** Positive for payouts too: check `type`. */
+  /** Positive for payouts and deductions too: check `type`. */
   amount_paid: string;
   paid_date: string;
   description: string | null;
-  type: 'Deposit' | 'Payout';
+  type: 'Deposit' | 'Payout' | 'Deduction';
   status: string;
   created_at: string;
   updated_at: string;

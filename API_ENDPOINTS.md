@@ -41,8 +41,10 @@ Usernames are 3 to 20 letters, numbers or underscores. Case and a leading `@` ar
 
 | Field | Meaning |
 | --- | --- |
-| `balance_kobo` | Everything held for the customer: approved deposits less paid withdrawals, plus `recorded_payments_kobo` |
-| `recorded_payments_kobo` | Money an admin added by hand (including everything paid before 2.0) less what the admin paid back |
+| `balance_kobo` | Everything held for the customer: approved deposits less paid withdrawals and any admin deductions, plus `recorded_payments_kobo` |
+| `recorded_payments_kobo` | Money an admin added by hand (including everything paid before 2.0) less what the admin paid back or deducted |
+
+An admin can deduct from the whole balance, for a correction or fee. It comes out of `recorded_payments_kobo` first, then savings plans (oldest first), so a plan's total can be less than its deposits. A plan with a pending withdrawal is not touched. The customer gets a `balance_deducted` notification with the reason (`deduction_cancelled` if reversed), and the deduction appears in [payment history](#5-get-payment-history).
 
 Money in `recorded_payments_kobo` belongs to no savings plan. It does not count towards plans, streaks, levels or reports, and cannot be requested through `/withdrawals`; an admin pays it back and records a payout. `/savings/history` does not list it: use [payment history](#5-get-payment-history).
 
@@ -97,7 +99,8 @@ These change balances by hand. They are form posts from the admin website: they 
 | --- | --- | --- |
 | POST `/admin/transactions` | `user_id`, `amount` (naira, up to 2 decimals), `paid_date` (not in the future), optional `description`, `form_token` (UUID) | Adds money to the balance. Sending the same `form_token` again adds nothing. |
 | POST `/admin/transactions/payouts` | Same fields | Records money already sent back. Cannot be more than the customer's `recorded_payments_kobo`. |
-| PATCH `/admin/transactions/{id}/cancel` | | Reverses a payment or payout. It stays on record as `cancelled`. A payment that has since been paid out cannot be cancelled until the payout is. |
+| POST `/admin/transactions/deductions` | Same fields, but `description` is required | Takes money off the balance without sending it anywhere. |
+| PATCH `/admin/transactions/{id}/cancel` | | Reverses a payment, payout or deduction. It stays on record as `cancelled`. A payment that has since been paid out or deducted cannot be cancelled until that entry is. A deduction cannot be cancelled once a plan it came from has a pending or paid withdrawal. |
 
 ---
 
@@ -250,7 +253,7 @@ Authorization: Bearer {your_access_token}
   ]
 }
 ```
-- `type` is `Deposit` (money received) or `Payout` (money paid back to the customer). `amount_paid` is positive for both, so **check `type`** before showing or adding up entries.
+- `type` is `Deposit` (money received), `Payout` (money paid back to the customer) or `Deduction` (money taken off the balance, with the reason in `description`). `amount_paid` is positive for all three, so **check `type`** before showing or adding up entries.
 - Cancelled entries are left out.
 - **Error Response (500):**
 ```json
@@ -276,7 +279,7 @@ Authorization: Bearer {your_access_token}
   }
 }
 ```
-Both figures count money received only. Payouts are not subtracted and cancelled entries are left out.
+Both figures count money received only. Payouts and deductions are not subtracted and cancelled entries are left out.
 
 ---
 

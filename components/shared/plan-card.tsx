@@ -55,7 +55,7 @@ export function PlanCard({
         </div>
 
         <p className="mt-6 text-xs font-medium tracking-[0.1em] text-primary-foreground/60 uppercase">
-          Total approved savings
+          Total in this plan
         </p>
         <div className="mt-1 flex flex-wrap items-end gap-x-3 gap-y-1">
           <p className="text-[38px] leading-none font-semibold tracking-tight tabular-nums sm:text-[42px]">

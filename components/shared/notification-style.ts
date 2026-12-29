@@ -9,7 +9,9 @@ import {
   Info,
   Lightbulb,
   Megaphone,
+  MinusCircle,
   Trophy,
+  Undo2,
   UserPlus,
   Users,
   type LucideIcon,
@@ -24,6 +26,10 @@ export function notificationIcon(type: string): LucideIcon {
     case 'deposit_rejected':
     case 'withdrawal_rejected':
       return CircleX
+    case 'balance_deducted':
+      return MinusCircle
+    case 'deduction_cancelled':
+      return Undo2
     case 'partner_saved':
       return Flame
     case 'milestone':
