@@ -80,11 +80,10 @@ export const savings = {
   history: (page = 1) => request<Page<Deposit>>('/savings/history', { query: { page } }),
   withdrawals: () => requestData<Withdrawal[]>('/withdrawals'),
 
-  deposit: (input: { amount_kobo: number; transfer_date: string; bank_reference: string; receipt: File }) => {
+  deposit: (input: { amount_kobo: number; transfer_date: string; receipt: File }) => {
     const body = new FormData();
     body.append('amount_kobo', String(input.amount_kobo));
     body.append('transfer_date', input.transfer_date);
-    body.append('bank_reference', input.bank_reference);
     body.append('receipt', input.receipt);
     return requestData<Deposit>('/deposits', { method: 'POST', body });
   },

@@ -39,7 +39,7 @@ export function DepositDialog({
 }: {
   open: boolean
   onClose: () => void
-  /** A rejected deposit being corrected: the same bank reference may be sent again. */
+  /** A rejected deposit being corrected. */
   previous?: Deposit | null
 }) {
   const { data: dashboard } = useDashboard()
@@ -47,7 +47,6 @@ export function DepositDialog({
   const refresh = useRefresh()
   const [amountInput, setAmountInput] = useState('1,000')
   const [transferDate, setTransferDate] = useState(toDateKey)
-  const [bankReference, setBankReference] = useState('')
   const [receiptFile, setReceiptFile] = useState<File | null>(null)
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null)
   const [submittedAmountKobo, setSubmittedAmountKobo] = useState<number | null>(null)
@@ -62,7 +61,6 @@ export function DepositDialog({
     if (!open) return
     setAmountInput(previous ? String(previous.amount_kobo / 100) : '1,000')
     setTransferDate(previous?.date ?? toDateKey())
-    setBankReference(previous?.reference ?? '')
     setReceiptFile(null)
     setReceiptPreview(null)
     setSubmittedAmountKobo(null)
@@ -111,7 +109,6 @@ export function DepositDialog({
     if (amountKobo === null || amountKobo < MIN_DEPOSIT_KOBO) errors.amount_kobo = 'Enter an amount of ₦500 or more.'
     if (!isDateKey(transferDate)) errors.transfer_date = 'Choose the date you made the transfer.'
     else if (transferDate > today) errors.transfer_date = "Transfer date can't be in the future."
-    if (!bankReference.trim()) errors.bank_reference = 'Enter the reference printed on your bank receipt.'
     if (!receiptFile) errors.receipt = 'Attach a photo or PDF of your bank receipt.'
     if (Object.keys(errors).length > 0 || !amountKobo || !receiptFile) {
       setFieldErrors(errors)
@@ -122,7 +119,6 @@ export function DepositDialog({
       await savings.deposit({
         amount_kobo: amountKobo,
         transfer_date: transferDate,
-        bank_reference: bankReference.trim(),
         receipt: receiptFile,
       })
       toast.success('Deposit submitted for review', {
@@ -137,7 +133,6 @@ export function DepositDialog({
     setSubmittedAmountKobo(null)
     setAmountInput('1,000')
     setTransferDate(toDateKey())
-    setBankReference('')
     setReceiptFile(null)
     setReceiptPreview(null)
     reset()
@@ -162,7 +157,7 @@ export function DepositDialog({
                 {formatNaira(submittedAmountKobo)} deposit submitted for review
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Reference <span className="font-mono">{bankReference.trim()}</span> is in the queue. We&apos;ll notify you as soon as a reviewer approves it.
+                Your deposit is in the queue. We&apos;ll notify you as soon as a reviewer approves it.
               </p>
             </FormAlert>
 
@@ -268,21 +263,6 @@ export function DepositDialog({
             error={fieldErrors.transfer_date}
             hint="The day your bank transfer went through. It counts for that day once approved."
           />
-
-          <TextField
-            id="deposit-reference"
-            label="Bank reference"
-            placeholder="GTB/20261225/884120"
-            maxLength={100}
-            value={bankReference}
-            onChange={(event) => setBankReference(event.target.value.toUpperCase())}
-            error={fieldErrors.bank_reference}
-            className="font-mono text-sm"
-            />
-          <p className="-mt-2 text-xs leading-relaxed text-muted-foreground">
-            The reference printed on your receipt or bank alert. Each reference can only be used
-            once.
-          </p>
 
           <div>
             <Label htmlFor="deposit-receipt" className="mb-1.5 text-sm font-medium text-foreground">
